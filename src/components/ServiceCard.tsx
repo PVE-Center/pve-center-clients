@@ -5,20 +5,26 @@ import {
   BellOff,
   Check,
   Copy,
+  Box,
   ExternalLink,
   Loader2,
   Pencil,
   Play,
+  Power,
+  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import { getServerUrl } from '../lib/apiClient';
 import { ServiceIconBadge } from './ServiceIcon';
+import { routeHref } from '../lib/router';
 import type {
   CustomServiceItem,
   CustomServiceTestResponse,
   JellyfinWidget,
   PlexWidget,
   ProwlarrWidget,
+  PveAction,
+  PveResource,
   QbittorrentWidget,
   RadarrWidget,
   ServiceItem,
@@ -294,6 +300,79 @@ function isMutedNow(mutedUntil: string | null | undefined): boolean {
   return !Number.isNaN(ts) && ts > Date.now();
 }
 
+function GuestLinkBar({
+  service,
+  guests,
+  onGuestAction,
+}: {
+  service: ServiceItem;
+  guests: PveResource[];
+  onGuestAction?: (guest: PveResource, action: PveAction) => void;
+}) {
+  const vmid = service.guest_vmid;
+  if (!vmid) return null;
+  const type = service.guest_type === 'qemu' ? 'qemu' : 'lxc';
+  const guest =
+    guests.find((g) => g.vmid === vmid && g.type === type && (!service.guest_node || !g.node || g.node === service.guest_node)) ??
+    guests.find((g) => g.vmid === vmid && g.type === type);
+  const running = guest?.status === 'running';
+  const href = routeHref({ name: 'guest', node: guest?.node || service.guest_node || '-', type, vmid });
+  return (
+    <div className="mt-3 flex items-center gap-2 border-t border-line pt-2.5 text-xs">
+      <a href={href} className="flex min-w-0 flex-1 items-center gap-1.5 hover:underline" title="Ouvrir la fiche de l’invité">
+        <Box className="h-3.5 w-3.5 shrink-0 text-accent" />
+        <span className="shrink-0 font-mono text-muted">
+          {type === 'qemu' ? 'VM' : 'LXC'} {vmid}
+        </span>
+        <span className="truncate font-medium">{guest ? guest.name : 'introuvable'}</span>
+        <span
+          aria-hidden="true"
+          className={`h-1.5 w-1.5 shrink-0 rounded-full ${guest ? (running ? 'bg-ok' : 'bg-crit') : 'bg-muted'}`}
+        />
+        <span className="sr-only">{guest ? (running ? 'actif' : 'arrêté') : 'non trouvé'}</span>
+      </a>
+      {guest && onGuestAction && (
+        <div className="flex shrink-0 items-center gap-0.5">
+          {running ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onGuestAction(guest, 'reboot')}
+                className="btn-ghost h-7 w-7 p-0"
+                title={`Redémarrer ${guest.name}`}
+                aria-label={`Redémarrer ${guest.name}`}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+              {!guest.is_self && (
+                <button
+                  type="button"
+                  onClick={() => onGuestAction(guest, 'shutdown')}
+                  className="btn-ghost h-7 w-7 p-0 hover:text-crit-fg"
+                  title={`Arrêter ${guest.name}`}
+                  aria-label={`Arrêter ${guest.name}`}
+                >
+                  <Power className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onGuestAction(guest, 'start')}
+              className="btn-ghost h-7 w-7 p-0 hover:text-ok-fg"
+              title={`Démarrer ${guest.name}`}
+              aria-label={`Démarrer ${guest.name}`}
+            >
+              <Play className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface ServiceCardProps {
   service: ServiceItem;
   widgets: WidgetsMap;
@@ -307,6 +386,9 @@ interface ServiceCardProps {
   onDeleteCustom?: (svc: CustomServiceItem) => Promise<void>;
   onMoveCustom?: (svc: CustomServiceItem, direction: 'up' | 'down') => Promise<void>;
   onTestCustom?: (svc: CustomServiceItem) => Promise<CustomServiceTestResponse | null>;
+  /** Invités Proxmox, pour afficher et piloter le LXC/VM lié au service. */
+  guests?: PveResource[];
+  onGuestAction?: (guest: PveResource, action: PveAction) => void;
 }
 
 export function ServiceCard({
@@ -322,6 +404,8 @@ export function ServiceCard({
   onDeleteCustom,
   onMoveCustom,
   onTestCustom,
+  guests = [],
+  onGuestAction,
 }: ServiceCardProps) {
   const [testing, setTesting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -539,6 +623,8 @@ export function ServiceCard({
           {renderWidget(service.widget, widgets)}
         </div>
       )}
+
+      <GuestLinkBar service={service} guests={guests} onGuestAction={onGuestAction} />
 
       {isCustom && customService && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5 dark:border-white/10">

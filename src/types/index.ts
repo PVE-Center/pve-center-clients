@@ -192,6 +192,10 @@ export interface ServiceItem {
   metrics?: Record<string, string | number | boolean | null>;
   enabled?: boolean;
   muted_until?: string | null;
+  /** Conteneur LXC ou VM Proxmox qui héberge ce service (gestion depuis la carte). */
+  guest_vmid?: number | null;
+  guest_type?: 'lxc' | 'qemu' | null;
+  guest_node?: string;
 }
 
 export interface ServiceCategory {
@@ -253,6 +257,9 @@ export interface CustomServicePayload {
   verify_ssl?: boolean;
   webhook_ttl_seconds?: number;
   alert_policy?: AlertPolicyConfig;
+  guest_vmid?: number | null;
+  guest_type?: 'lxc' | 'qemu' | null;
+  guest_node?: string;
 }
 
 export interface CustomServiceTestResponse {
@@ -691,7 +698,9 @@ export interface SetupServiceConfig {
   url: string;
   ping_url?: string;
   icon: string;
-  widget?: string;
+  widget?: string;  guest_vmid?: number | null;
+  guest_type?: 'lxc' | 'qemu' | null;
+  guest_node?: string;
 }
 
 export interface SetupCategoryConfig {

@@ -8,13 +8,18 @@ import {
   X,
 } from 'lucide-react';
 import { ServiceIconBadge, ServiceIconPicker } from './ServiceIcon';
-import type { ServiceItem } from '../types';
+import { guestKeyOf, parseGuestKey } from './CustomServiceModal';
+import type {
+  PveResource,
+  ServiceItem,
+} from '../types';
 
 interface CategoryServiceModalProps {
   open: boolean;
   service: ServiceItem | null;
   categoryName: string;
   existingCategories: string[];
+  guests?: PveResource[];
   onClose: () => void;
   onSaved: (message: string) => void;
 }
@@ -35,6 +40,7 @@ export function CategoryServiceModal({
   service,
   categoryName,
   existingCategories,
+  guests = [],
   onClose,
   onSaved,
 }: CategoryServiceModalProps) {
@@ -45,6 +51,7 @@ export function CategoryServiceModal({
   const [url, setUrl] = useState('');
   const [pingUrl, setPingUrl] = useState('');
   const [widget, setWidget] = useState('');
+  const [guestKey, setGuestKey] = useState('');
 
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{
@@ -66,10 +73,14 @@ export function CategoryServiceModal({
     setUrl(service.url || '');
     setPingUrl(service.ping_url || '');
     setWidget(service.widget || '');
+    setGuestKey(guestKeyOf(service.guest_vmid, service.guest_type, service.guest_node));
     setTestResult(null);
     setConfirmDelete(false);
     setErrorMsg(null);
-  }, [open, service, categoryName]);
+    // Réinitialise seulement à l'ouverture ou au changement de service : l'actualisation
+    // périodique recrée l'objet `service` et ne doit pas effacer la saisie en cours.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, service?.id]);
 
   if (!open || !service) return null;
 
@@ -133,6 +144,7 @@ export function CategoryServiceModal({
           url: url.trim(),
           ping_url: pingUrl.trim(),
           widget: widget.trim(),
+          ...parseGuestKey(guestKey),
         }),
       });
       const data = await resp.json().catch(() => ({}));
@@ -301,6 +313,30 @@ export function CategoryServiceModal({
                 placeholder="http://192.168.1.117:80"
                 className="liquid-input font-mono text-xs"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="category-service-guest" className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                Hébergé sur (LXC / VM Proxmox)
+              </label>
+              <select
+                id="category-service-guest"
+                value={guestKey}
+                onChange={(e) => setGuestKey(e.target.value)}
+                className="liquid-input"
+              >
+                <option value="">Aucun lien</option>
+                {guestKey && !guests.some((g) => guestKeyOf(g.vmid, g.type, g.node) === guestKey) && (
+                  <option value={guestKey}>Invité lié (introuvable)</option>
+                )}
+                {[...guests]
+                  .sort((a, b) => a.vmid - b.vmid)
+                  .map((g) => (
+                    <option key={`${g.node}-${g.type}-${g.vmid}`} value={guestKeyOf(g.vmid, g.type, g.node)}>
+                      {`${g.type === 'qemu' ? 'VM' : 'LXC'} ${g.vmid} · ${g.name}${g.node ? ` · ${g.node}` : ''}`}
+                    </option>
+                  ))}
+              </select>
             </div>
 
             <div className="sm:col-span-2">

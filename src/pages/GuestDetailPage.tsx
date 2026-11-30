@@ -159,6 +159,7 @@ export function GuestDetailPage({
     return categories
       .flatMap((c) => c.services)
       .filter((s) =>
+        (s.guest_vmid === detail.vmid && (s.guest_type ?? 'lxc') === detail.type) ||
         [s.url, s.internal_url, s.health_url, s.ping_url, s.host].some((u) => {
           const h = hostOf(u);
           return Boolean(h) && (h === ip || h === name || h.split('.')[0] === name);
@@ -438,7 +439,7 @@ export function GuestDetailPage({
 
           {hosted.length > 0 && (
             <section aria-labelledby="hosted-title" className="card">
-              <CardHeader id="hosted-title" title="Services hébergés" meta="détectés via l’adresse de l’invité" />
+              <CardHeader id="hosted-title" title="Services hébergés" meta="liés à cet invité ou détectés via son adresse" />
               <ul>
                 {hosted.map((svc, idx) => (
                   <li key={svc.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:px-[18px] ${idx ? 'border-t border-line' : ''}`}>

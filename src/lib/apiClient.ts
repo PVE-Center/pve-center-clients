@@ -516,6 +516,9 @@ function createInitialDemoState(): DemoState {
           {
             id: 'jellyfin',
             name: 'Jellyfin',
+            guest_vmid: 102,
+            guest_type: 'lxc',
+            guest_node: '',
             description: 'Serveur multimédia 4K HDR & transcodage matériel',
             url: 'https://panel.example.ts.net',
             ping_url: 'http://192.168.1.26:8096/health',
@@ -1775,6 +1778,13 @@ async function handleDemoRequest(apiPath: string, init?: RequestInit): Promise<R
           typeof body.widget === 'string'
             ? body.widget.trim() || undefined
             : currentSvc.widget,
+        ...('guest_vmid' in body
+          ? {
+              guest_vmid: typeof body.guest_vmid === 'number' ? body.guest_vmid : null,
+              guest_type: body.guest_vmid ? (body.guest_type === 'qemu' ? ('qemu' as const) : ('lxc' as const)) : null,
+              guest_node: body.guest_vmid && typeof body.guest_node === 'string' ? body.guest_node : '',
+            }
+          : {}),
       };
       const targetCatName =
         typeof body.category === 'string' && body.category.trim()
@@ -1863,6 +1873,9 @@ async function handleDemoRequest(apiPath: string, init?: RequestInit): Promise<R
         consecutive_failures: 2,
         cooldown_seconds: 300,
       },
+      guest_vmid: typeof body.guest_vmid === 'number' ? body.guest_vmid : null,
+      guest_type: body.guest_vmid ? (body.guest_type === 'qemu' ? 'qemu' : 'lxc') : null,
+      guest_node: body.guest_vmid && typeof body.guest_node === 'string' ? body.guest_node : '',
       is_custom: true,
       online: body.enabled !== false,
       status: body.enabled === false ? 'disabled' : 'up',
@@ -2025,6 +2038,11 @@ async function handleDemoRequest(apiPath: string, init?: RequestInit): Promise<R
       alert_policy:
         (body.alert_policy as CustomServiceItem['alert_policy']) || current.alert_policy,
     };
+    if ('guest_vmid' in body) {
+      updated.guest_vmid = typeof body.guest_vmid === 'number' ? body.guest_vmid : null;
+      updated.guest_type = updated.guest_vmid ? (body.guest_type === 'qemu' ? 'qemu' : 'lxc') : null;
+      updated.guest_node = updated.guest_vmid && typeof body.guest_node === 'string' ? body.guest_node : '';
+    }
     if (!updated.enabled) {
       updated.online = false;
       updated.status = 'disabled';

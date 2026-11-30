@@ -1,21 +1,32 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Activity,
   AlertCircle,
+  ArrowLeft,
+  Box,
   Check,
   CheckCircle2,
   Copy,
   Loader2,
   Play,
+  Plus,
+  Search,
   Shield,
   Webhook,
   X,
 } from 'lucide-react';
 import { getServerUrl } from '../lib/apiClient';
+import {
+  SERVICE_CATALOG_CATEGORIES,
+  searchServiceCatalog,
+  templateUrls,
+  type ServiceTemplate,
+} from '../lib/serviceCatalog';
 import { ServiceIconBadge, ServiceIconPicker } from './ServiceIcon';
 import type {
   CustomServiceItem,
   CustomServicePayload,
+  PveResource,
   CustomServiceTestResponse,
   ServiceAuthType,
   ServiceProtocol,
@@ -25,8 +36,23 @@ interface CustomServiceModalProps {
   open: boolean;
   service: CustomServiceItem | null;
   existingCategories: string[];
+  /** Invités Proxmox proposés pour lier le service à son LXC/VM. */
+  guests?: PveResource[];
   onClose: () => void;
   onSaved: (message: string) => void;
+}
+
+export function guestKeyOf(vmid?: number | null, type?: string | null, node?: string | null): string {
+  return vmid ? `${node || ''}|${type || 'lxc'}|${vmid}` : '';
+}
+
+export function parseGuestKey(key: string): { guest_vmid: number | null; guest_type: 'lxc' | 'qemu' | null; guest_node: string } {
+  const [node, type, vmid] = key.split('|');
+  const parsed = Number(vmid);
+  if (!key || !Number.isInteger(parsed) || parsed <= 0) {
+    return { guest_vmid: null, guest_type: null, guest_node: '' };
+  }
+  return { guest_vmid: parsed, guest_type: type === 'qemu' ? 'qemu' : 'lxc', guest_node: node || '' };
 }
 
 const PROTOCOL_OPTIONS: Array<{
@@ -74,10 +100,21 @@ export function CustomServiceModal({
   open,
   service,
   existingCategories,
+  guests = [],
   onClose,
   onSaved,
 }: CustomServiceModalProps) {
   const isEditing = Boolean(service);
+  const [step, setStep] = useState<'catalog' | 'form'>('catalog');
+  const [catalogQuery, setCatalogQuery] = useState('');
+  const [catalogCategory, setCatalogCategory] = useState<string | null>(null);
+  const [template, setTemplate] = useState<ServiceTemplate | null>(null);
+  const [address, setAddress] = useState('');
+  const [guestKey, setGuestKey] = useState('');
+  // Le parent recalcule `existingCategories` à chaque actualisation (toutes les 5 s) :
+  // on lit la valeur courante sans en faire une dépendance, sinon le formulaire se viderait en pleine saisie.
+  const existingCategoriesRef = useRef(existingCategories);
+  existingCategoriesRef.current = existingCategories;
 
   const [id, setId] = useState('');
   const [name, setName] = useState('');
@@ -114,6 +151,12 @@ export function CustomServiceModal({
     if (!open) return;
     setTestResult(null);
     setErrorMsg(null);
+    setStep(service ? 'form' : 'catalog');
+    setCatalogQuery('');
+    setCatalogCategory(null);
+    setTemplate(null);
+    setAddress('');
+    setGuestKey(service ? guestKeyOf(service.guest_vmid, service.guest_type, service.guest_node) : '');
 
     if (service) {
       setId(service.id);
@@ -144,7 +187,7 @@ export function CustomServiceModal({
       setId('');
       setName('');
       setDescription('');
-      setCategory(existingCategories[0] || 'Services Personnalisés');
+      setCategory(existingCategoriesRef.current[0] || 'Services Personnalisés');
       setIcon('Globe');
       setProtocol('http_rest');
       setHost('');
@@ -166,9 +209,49 @@ export function CustomServiceModal({
       setConsecutiveFailures('2');
       setCooldownSeconds('300');
     }
-  }, [open, service, existingCategories]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, service?.id]);
+
+  const catalogResults = useMemo(
+    () => searchServiceCatalog(catalogQuery, catalogCategory),
+    [catalogQuery, catalogCategory]
+  );
 
   if (!open) return null;
+
+  const applyTemplate = (tpl: ServiceTemplate | null) => {
+    setTemplate(tpl);
+    setStep('form');
+    if (!tpl) return;
+    setName(tpl.name);
+    setId('');
+    setDescription(tpl.description);
+    setCategory(tpl.category);
+    setIcon(tpl.icon);
+    setProtocol(tpl.protocol);
+    setPort(tpl.port ? String(tpl.port) : '');
+    setExpectedStatus(String(tpl.expectedStatus ?? 200));
+    setJsonMetricPath(tpl.jsonMetricPath ?? '');
+    setAuthType(tpl.authType ?? 'none');
+    setAuthHeaderName(tpl.authHeaderName ?? '');
+    setVerifySsl(false);
+    setUrl('');
+    setHealthUrl('');
+    setHost('');
+    setAddress('');
+  };
+
+  const handleAddressChange = (value: string) => {
+    setAddress(value);
+    if (!template) return;
+    const cleanHost = value.trim().replace(/^https?:\/\//, '').replace(/[:/].*$/, '');
+    setHost(cleanHost);
+    const { url: nextUrl, healthUrl: nextHealth } = templateUrls(template, value);
+    if (nextUrl) {
+      setUrl(nextUrl);
+      setHealthUrl(nextHealth);
+    }
+  };
 
   const effectiveId = isEditing ? id : id.trim() || slugifyId(name) || 'nouveau-service';
   const baseOrigin =
@@ -203,6 +286,7 @@ export function CustomServiceModal({
         consecutive_failures: Math.min(20, Math.max(1, Number(consecutiveFailures) || 2)),
         cooldown_seconds: Math.min(86400, Math.max(0, Number(cooldownSeconds) || 300)),
       },
+      ...parseGuestKey(guestKey),
     };
   };
 
@@ -310,10 +394,18 @@ export function CustomServiceModal({
               />
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                  {isEditing ? `Modifier « ${service?.name} »` : 'Nouveau service personnalisé'}
+                  {isEditing
+                    ? `Modifier « ${service?.name} »`
+                    : step === 'catalog'
+                      ? 'Ajouter un service'
+                      : template
+                        ? `Ajouter ${template.name}`
+                        : 'Service personnalisé'}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Connecteur supervisé avec alertes, métriques temps réel et test à chaud
+                  {step === 'catalog'
+                    ? 'Choisissez une application : protocole, port et sonde sont préremplis.'
+                    : 'Supervision avec alertes, métriques temps réel et test à chaud'}
                 </p>
               </div>
             </div>
@@ -328,7 +420,81 @@ export function CustomServiceModal({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-1 flex-col overflow-hidden">
+        {step === 'catalog' && !isEditing && (
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <div className="shrink-0 space-y-3 border-b border-line px-5 py-3 sm:px-6">
+              <label className="relative block">
+                <span className="sr-only">Rechercher une application</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                <input
+                  autoFocus
+                  value={catalogQuery}
+                  onChange={(e) => setCatalogQuery(e.target.value)}
+                  placeholder="Jellyfin, Immich, AdGuard, PostgreSQL…"
+                  className="liquid-input pl-9"
+                />
+              </label>
+              <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Catégories">
+                {[null, ...SERVICE_CATALOG_CATEGORIES].map((cat) => (
+                  <button
+                    key={cat ?? 'all'}
+                    type="button"
+                    aria-pressed={catalogCategory === cat}
+                    onClick={() => setCatalogCategory(cat)}
+                    className={`shrink-0 rounded-full border px-2.5 py-1 text-xs transition ${
+                      catalogCategory === cat
+                        ? 'border-fg bg-fg text-canvas'
+                        : 'border-line text-muted hover:text-fg'
+                    }`}
+                  >
+                    {cat ?? 'Tout'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => applyTemplate(null)}
+                  className="flex items-center gap-3 rounded-xl border border-dashed border-line p-3 text-left transition hover:bg-surface-2"
+                >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface-2">
+                    <Plus className="h-4 w-4 text-muted" />
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-sm font-medium">Service personnalisé</span>
+                    <span className="truncate text-xs text-muted">HTTP, TCP, ping, JSON ou webhook, à configurer soi-même</span>
+                  </span>
+                </button>
+                {catalogResults.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className="flex items-center gap-3 rounded-xl border border-line p-3 text-left transition hover:bg-surface-2"
+                  >
+                    <ServiceIconBadge icon={tpl.icon} hint={{ id: tpl.id, name: tpl.name }} size="sm" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-sm font-medium">{tpl.name}</span>
+                      <span className="truncate text-xs text-muted">{tpl.description}</span>
+                    </span>
+                    <span className="shrink-0 font-mono text-[11px] text-muted">
+                      {tpl.port ? `:${tpl.port}` : tpl.protocol === 'icmp_ping' ? 'ping' : 'push'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {catalogResults.length === 0 && (
+                <p className="py-8 text-center text-sm text-muted">
+                  Aucune application trouvée. Choisissez « Service personnalisé » pour la configurer à la main.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className={`${step === 'catalog' && !isEditing ? 'hidden' : 'flex'} flex-1 flex-col overflow-hidden`}>
           <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
             {errorMsg && (
               <div className="flex items-start gap-2 rounded-2xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-200">
@@ -336,6 +502,69 @@ export function CustomServiceModal({
                 <span>{errorMsg}</span>
               </div>
             )}
+
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={() => setStep('catalog')}
+                className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-fg"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Choisir une autre application
+              </button>
+            )}
+
+            {template && (template.protocol === 'http_rest' || template.protocol === 'json_metrics' || template.protocol === 'tcp_port' || template.protocol === 'icmp_ping') && (
+              <div className="liquid-subcard space-y-2 p-4">
+                <label htmlFor="service-address" className="block text-xs font-semibold">
+                  Adresse de {template.name}
+                </label>
+                <input
+                  id="service-address"
+                  autoFocus
+                  value={address}
+                  onChange={(e) => handleAddressChange(e.target.value)}
+                  placeholder="192.168.1.50 ou jellyfin.lan"
+                  className="liquid-input font-mono"
+                />
+                <p className="text-xs text-muted">
+                  {template.protocol === 'tcp_port'
+                    ? `Port ${template.port} vérifié par connexion TCP.`
+                    : template.protocol === 'icmp_ping'
+                      ? 'La machine est surveillée par ping.'
+                      : `Sonde : ${template.scheme ?? 'http'}://…${template.port ? `:${template.port}` : ''}${template.healthPath ?? '/'} — modifiable plus bas.`}
+                  {template.tokenHint ? ` ${template.tokenHint}` : ''}
+                </p>
+              </div>
+            )}
+
+            <div className="liquid-subcard space-y-2 p-4">
+              <label htmlFor="service-guest" className="flex items-center gap-1.5 text-xs font-semibold">
+                <Box className="h-4 w-4 text-accent" />
+                Hébergé sur (LXC / VM Proxmox)
+              </label>
+              <select
+                id="service-guest"
+                value={guestKey}
+                onChange={(e) => setGuestKey(e.target.value)}
+                className="liquid-input"
+              >
+                <option value="">Aucun lien</option>
+                {guestKey && !guests.some((g) => guestKeyOf(g.vmid, g.type, g.node) === guestKey) && (
+                  <option value={guestKey}>{`${parseGuestKey(guestKey).guest_type === 'qemu' ? 'VM' : 'LXC'} ${parseGuestKey(guestKey).guest_vmid} (introuvable)`}</option>
+                )}
+                {[...guests]
+                  .sort((a, b) => a.vmid - b.vmid)
+                  .map((g) => (
+                    <option key={`${g.node}-${g.type}-${g.vmid}`} value={guestKeyOf(g.vmid, g.type, g.node)}>
+                      {`${g.type === 'qemu' ? 'VM' : 'LXC'} ${g.vmid} · ${g.name}${g.node ? ` · ${g.node}` : ''}`}
+                    </option>
+                  ))}
+              </select>
+              <p className="text-xs text-muted">
+                Permet de redémarrer, ouvrir la console ou la fiche de l’invité directement depuis la carte du service.
+              </p>
+            </div>
 
             {/* Identité */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
