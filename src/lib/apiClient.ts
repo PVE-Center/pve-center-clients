@@ -52,6 +52,7 @@ import type {
   WebhookChannelItem,
   WidgetsMap,
 } from '../types';
+import { handleDemoPveExtras } from './demoPveExtras';
 
 const STORAGE_SERVER_URL = 'pve_panel_server_url';
 const STORAGE_DEMO_MODE = 'pve_panel_demo_mode';
@@ -1611,6 +1612,22 @@ async function handleDemoRequest(apiPath: string, init?: RequestInit): Promise<R
     };
     return jsonResponse(resp);
   }
+
+  const pveExtras = handleDemoPveExtras(path, method, url, init, {
+    resources: demoState.resources,
+    nodes: DEMO_CLUSTER_NODES.map((n) => ({
+      name: n.name,
+      online: n.online,
+      cpu_pct: n.cpu_pct,
+      mem_used_bytes: n.mem_used_bytes,
+      mem_total_bytes: n.mem_total_bytes,
+    })),
+    defaultNode: demoState.setupEnv.pve_node || 'pve-node-01',
+    panelSelfVmid: demoState.setupEnv.panel_self_vmid,
+    tasks: demoState.pveTasks,
+    pveHost: demoState.setupEnv.pve_host,
+  });
+  if (pveExtras) return pveExtras;
 
   if (path === '/api/pve/nodes' && method === 'GET') {
     return jsonResponse({

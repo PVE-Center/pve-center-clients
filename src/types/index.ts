@@ -45,6 +45,11 @@ export interface ClusterNode {
   uptime_human: string;
 }
 
+export interface PveNodesResponse {
+  nodes: ClusterNode[];
+  default_node: string;
+}
+
 export interface NodeSummary {
   name: string;
   cpu_pct: number;
@@ -130,10 +135,10 @@ export interface ExternalStorageOverview {
 
 export interface PveOverview {
   online: boolean;
-  node: NodeSummary;
   selected_node?: string;
   failover_active?: boolean;
   cluster_nodes?: ClusterNode[];
+  node: NodeSummary;
   counts: {
     total: number;
     running: number;
@@ -658,6 +663,7 @@ export interface SetupEnvConfig {
   pve_token_secret_set: boolean;
   pve_verify_ssl: boolean;
   panel_self_vmid: number;
+  mergerfs_pool_subpath?: string;
   jellyfin_url: string;
   jellyfin_api_key_set: boolean;
   jellyseerr_url: string;
@@ -829,4 +835,118 @@ export interface UpdatesSetupInfoResponse {
   ssh_public_key: string;
   proxmox_one_liner: string;
   panel_repo_dir: string;
+}
+
+// ---------------------------------------------------------------------------
+// Historique RRD, fiche invité & snapshots (GET /api/pve/rrd, /api/pve/{type}/{vmid}/detail)
+// ---------------------------------------------------------------------------
+
+export type RrdTimeframe = 'hour' | 'day' | 'week' | 'month' | 'year';
+
+export interface RrdPoint {
+  t: number;
+  cpu_pct: number | null;
+  mem_used_bytes: number | null;
+  mem_total_bytes: number | null;
+  mem_pct: number | null;
+  netin_bps: number | null;
+  netout_bps: number | null;
+  diskread_bps: number | null;
+  diskwrite_bps: number | null;
+}
+
+export interface NodeRrdResponse {
+  node: string;
+  nodes: string[];
+  timeframe: RrdTimeframe;
+  points: RrdPoint[];
+}
+
+export interface GuestSummaryRow {
+  label: string;
+  value: string;
+  mono: boolean;
+}
+
+export interface GuestNetwork {
+  name: string;
+  bridge: string;
+  vlan: string;
+  ip: string;
+  firewall: string;
+}
+
+export interface GuestConfigSummary {
+  os_type: string;
+  os_label: string;
+  cores: number;
+  memory_mb: number;
+  swap_mb: number;
+  root_storage: string;
+  root_size: string;
+  mounts: string[];
+  networks: GuestNetwork[];
+  primary_ip: string;
+  devices: string[];
+  onboot: boolean;
+  startup_order: string;
+  protection: boolean;
+  description: string;
+  summary: GuestSummaryRow[];
+}
+
+export interface GuestSnapshot {
+  name: string;
+  description: string;
+  snaptime: number | null;
+  vmstate: boolean;
+  parent: string;
+}
+
+export interface GuestBackup {
+  volid: string;
+  storage: string;
+  ctime: number;
+  size_bytes: number;
+  notes: string;
+  protected: boolean;
+  verified: boolean | null;
+}
+
+export interface GuestTask {
+  upid: string;
+  type: string;
+  status: string;
+  user: string;
+  starttime: number;
+  endtime: number;
+  duration_sec: number | null;
+}
+
+export interface GuestDetail {
+  vmid: number;
+  type: 'lxc' | 'qemu';
+  node: string;
+  name: string;
+  status: string;
+  cpu_pct: number;
+  cpus: number;
+  mem_used_bytes: number;
+  mem_total_bytes: number;
+  mem_pct: number;
+  disk_used_bytes: number;
+  disk_total_bytes: number;
+  netin_bytes: number;
+  netout_bytes: number;
+  uptime_seconds: number;
+  uptime_human: string;
+  tags: string[];
+  is_self: boolean;
+  config: GuestConfigSummary;
+  rrd: { timeframe: RrdTimeframe; points: RrdPoint[] };
+  snapshots: GuestSnapshot[];
+  backups: GuestBackup[];
+  backup_storages: string[];
+  tasks: GuestTask[];
+  console_url: string;
 }

@@ -1,29 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Activity,
   AlertCircle,
-  ArrowUpCircle,
   CheckCircle2,
   Download,
-  HardDrive,
-  LayoutGrid,
   Loader2,
   Plus,
   RefreshCw,
-  Server,
+  Search,
   SlidersHorizontal,
-  Sparkles,
-  Users,
+  TriangleAlert,
 } from 'lucide-react';
-import { AlertsBanner } from './components/AlertsBanner';
 import { CategoryServiceModal } from './components/CategoryServiceModal';
 import { ConfirmModal } from './components/ConfirmModal';
 import { CustomServiceModal } from './components/CustomServiceModal';
-import { Header } from './components/Header';
+import { IncidentsSection } from './components/IncidentsSection';
 import { NotificationsModal } from './components/NotificationsModal';
 import { OnboardingModal } from './components/OnboardingModal';
 import { OperationsSection } from './components/OperationsSection';
-import { ProxmoxSection } from './components/ProxmoxSection';
 import { AuthLoginModal, ServerConfigModal } from './components/ServerConfigModal';
 import { ServiceCard } from './components/ServiceCard';
 import { SetupWizardModal } from './components/SetupWizardModal';
@@ -31,13 +24,24 @@ import { StorageSection } from './components/StorageSection';
 import { UpdatesSection } from './components/UpdatesSection';
 import { UsersSection } from './components/UsersSection';
 import { YamlConfigEditorModal } from './components/YamlConfigEditorModal';
+import { CommandPalette, type PaletteAction } from './components/shell/CommandPalette';
+import { MobileNav } from './components/shell/MobileNav';
+import { SettingsPanel } from './components/shell/SettingsPanel';
+import { Sidebar } from './components/shell/Sidebar';
+import { TopBar, type Crumb } from './components/shell/TopBar';
+import { PAGE_TITLES, buildNavGroups } from './components/shell/nav';
+import { GuestDetailPage } from './pages/GuestDetailPage';
+import { GuestsPage } from './pages/GuestsPage';
+import { HomePage } from './pages/HomePage';
 import {
   clearAuthToken,
   getServerUrl,
   isDemoMode,
   isNativePlatform,
 } from './lib/apiClient';
+import { acknowledgeIncident } from './lib/pveApi';
 import { realtimeClient } from './lib/realtimeClient';
+import { routeHref, useRoute } from './lib/router';
 import {
   applyThemePreference,
   getThemePreference,
@@ -70,7 +74,13 @@ import {
   type DesktopUpdateCheckResult,
 } from './lib/updater';
 
-type ActiveTab = 'all' | 'storage' | 'services' | 'proxmox' | 'ops' | 'updates' | 'users';
+const AUTH_MODE_LABELS: Record<string, string> = {
+  tailscale_serve: 'Tailscale',
+  api_token: 'jeton API',
+  session: 'session PIN',
+  dev_bypass: 'mode dev',
+  demo: 'démo',
+};
 
 export function App() {
   const [theme, setTheme] = useState<ThemePreference>(() => getThemePreference());
@@ -88,7 +98,10 @@ export function App() {
   const [onboardingStatus, setOnboardingStatus] = useState<OnboardingStatusResponse | null>(null);
   const [setupStatus, setSetupStatus] = useState<SetupStatusResponse | null>(null);
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('all');
+  const route = useRoute();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [guestRefreshSignal, setGuestRefreshSignal] = useState(0);
   const [search, setSearch] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -143,6 +156,21 @@ export function App() {
       // Theme DOM classes updated by subscribeSystemTheme
     });
   }, [theme]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [route]);
 
   const fetchUsersOnly = useCallback(async () => {
     const resp = await fetch('/api/users');
@@ -482,6 +510,7 @@ export function App() {
         message: `Action "${action}" envoyée à ${resource.name} (#${resource.vmid}).`,
       });
       setPendingAction(null);
+      setGuestRefreshSignal((n) => n + 1);
       window.setTimeout(() => void fetchAllData(), 1200);
     } catch (err) {
       setToast({
@@ -604,6 +633,19 @@ export function App() {
     }
   };
 
+  const handleAcknowledgeIncident = async (incidentId: string) => {
+    try {
+      await acknowledgeIncident(incidentId);
+      setToast({ type: 'success', message: 'Incident acquitté.' });
+      await fetchIncidentsOnly();
+    } catch (err) {
+      setToast({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Acquittement impossible.',
+      });
+    }
+  };
+
   const handleSignOut = () => {
     clearAuthToken();
     realtimeClient.disconnect();
@@ -670,38 +712,19 @@ export function App() {
         svc.description.toLowerCase().includes(query))
   );
 
-  const pool = pveOverview?.external_storage?.pool;
-  const poolBadge =
-    pool && pool.total_bytes > 0
-      ? `${(pool.total_bytes / 1e12).toFixed(1)} To • ${pool.used_pct}%`
-      : '16 To';
-
-  const pendingSeerrCount = (opsOverview?.seerr_requests || []).filter(
-    (r) => r.status === 1
-  ).length;
-  const activeIncidentsCount = incidentsData?.active_count ?? 0;
-  const opsAlertCount = pendingSeerrCount + activeIncidentsCount;
-  const availableUpdatesCount = updatesOverview?.summary.updates_available ?? 0;
-
   const desktopUpdateSlot = isTauriDesktop() ? (
-    <div className="liquid-glass-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4 text-xs">
+    <div className="card flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
       <div>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-          Mise à jour locale du client Desktop (Tauri v2)
-        </h3>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          Téléchargement et installation signée depuis GitHub Releases (<code>latest.json</code>).
+        <h3 className="text-sm font-semibold">Application de bureau</h3>
+        <p className="text-xs text-muted">
+          Mise à jour signée depuis GitHub Releases (<code>latest.json</code>).
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {desktopUpdateState?.status === 'available' ? (
-          <button
-            type="button"
-            onClick={() => void desktopUpdateState.install()}
-            className="cider-accent-btn inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 font-semibold text-white"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Installer v{desktopUpdateState.version} &amp; Redémarrer
+          <button type="button" onClick={() => void desktopUpdateState.install()} className="btn-primary">
+            <Download className="h-4 w-4" />
+            Installer v{desktopUpdateState.version} et redémarrer
           </button>
         ) : (
           <button
@@ -714,72 +737,41 @@ export function App() {
                 setCheckingDesktopUpdate(false);
               });
             }}
-            className="liquid-pill inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 font-semibold text-slate-700 dark:text-slate-200"
+            className="btn"
           >
-            {checkingDesktopUpdate ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="h-3.5 w-3.5" />
-            )}
-            Vérifier client Desktop
+            {checkingDesktopUpdate ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            Vérifier les mises à jour
           </button>
         )}
-        {desktopUpdateState?.status === 'up-to-date' && (
-          <span className="text-emerald-600 dark:text-emerald-400">Client à jour</span>
-        )}
+        {desktopUpdateState?.status === 'up-to-date' && <span className="text-ok-fg">Application à jour</span>}
         {desktopUpdateState?.status === 'unavailable' && (
-          <span className="text-amber-600 dark:text-amber-300">{desktopUpdateState.message}</span>
+          <span className="text-warn-fg">{desktopUpdateState.message}</span>
         )}
       </div>
     </div>
   ) : null;
 
-  const navTabs: Array<{
-    id: ActiveTab;
-    label: string;
-    shortLabel: string;
-    icon: typeof LayoutGrid;
-    badge?: string;
-    dot?: boolean;
-  }> = [
-    { id: 'all', label: "Vue d'ensemble", shortLabel: 'Accueil', icon: LayoutGrid },
-    {
-      id: 'storage',
-      label: 'Stockage & Disques',
-      shortLabel: 'Stockage',
-      icon: HardDrive,
-      badge: poolBadge,
-    },
-    { id: 'proxmox', label: 'Proxmox (LXC / VM)', shortLabel: 'Proxmox', icon: Server },
-    { id: 'services', label: 'Services & Widgets', shortLabel: 'Services', icon: Sparkles },
-    {
-      id: 'ops',
-      label: 'Incidents & Actions',
-      shortLabel: 'Actions',
-      icon: Activity,
-      badge:
-        activeIncidentsCount > 0
-          ? `${activeIncidentsCount} alerte${activeIncidentsCount > 1 ? 's' : ''}`
-          : pendingSeerrCount > 0
-            ? `${pendingSeerrCount} en attente`
-            : undefined,
-      dot: opsAlertCount > 0,
-    },
-    {
-      id: 'updates',
-      label: 'Mises à jour',
-      shortLabel: 'MAJ',
-      icon: ArrowUpCircle,
-      badge: availableUpdatesCount > 0 ? `${availableUpdatesCount}` : undefined,
-      dot: availableUpdatesCount > 0,
-    },
-    { id: 'users', label: 'Utilisateurs', shortLabel: 'Comptes', icon: Users },
-  ];
-
-  const showSection = (tab: Exclude<ActiveTab, 'all'>) =>
-    activeTab === 'all' || activeTab === tab;
-
+  const pendingSeerrCount = (opsOverview?.seerr_requests || []).filter(
+    (r) => r.status === 1
+  ).length;
+  const activeIncidentsCount = incidentsData?.active_count ?? 0;
+  const availableUpdatesCount = updatesOverview?.summary.updates_available ?? 0;
   const demoActive = isDemoMode();
+  const needsSetup = Boolean(
+    ((onboardingStatus && !onboardingStatus.is_configured) ||
+      (setupStatus && !setupStatus.is_configured)) &&
+      !demoActive
+  );
+  const allServices = categories.flatMap((cat) => cat.services);
+
+  const navGroups = buildNavGroups({
+    guests: pveOverview?.resources.length ?? 0,
+    services: allServices.length,
+    activeIncidents: activeIncidentsCount,
+    updates: availableUpdatesCount,
+    pendingRequests: pendingSeerrCount,
+  });
+
   const existingCategoryNames = Array.from(
     new Set([
       ...categories.map((c) => c.name),
@@ -787,298 +779,342 @@ export function App() {
     ])
   ).filter(Boolean);
 
-  return (
-    <div className="min-h-screen pb-28 md:pb-14">
-      <Header
-        user={user}
-        search={search}
-        onSearchChange={setSearch}
-        autoRefresh={autoRefresh}
-        onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
-        isRefreshing={isRefreshing}
-        onRefreshNow={() => void fetchAllData()}
-        lastUpdated={lastUpdated}
-        demoActive={demoActive}
-        needsSetup={Boolean(
-          ((onboardingStatus && !onboardingStatus.is_configured) ||
-            (setupStatus && !setupStatus.is_configured)) &&
-            !demoActive
-        )}
-        realtimeStatus={realtimeStatus}
-        activeIncidentsCount={activeIncidentsCount}
-        theme={theme}
-        onThemeChange={handleThemeChange}
-        onOpenIncidents={() => {
-          setActiveTab('ops');
-          window.setTimeout(() => {
-            document
-              .getElementById('incidents-timeline')
-              ?.scrollIntoView({ behavior: 'smooth' });
-          }, 80);
-        }}
-        onOpenNotifications={() => setNotificationsModalOpen(true)}
-        onOpenYamlEditor={() => setYamlModalOpen(true)}
-        onOpenOnboarding={() => setOnboardingModalOpen(true)}
-        onOpenServerConfig={() => setServerModalOpen(true)}
-        onOpenSetupWizard={() => setSetupModalOpen(true)}
-        onSignOut={handleSignOut}
-      />
+  const clusterNodes = pveOverview?.cluster_nodes ?? [];
+  const serverName = onboardingStatus?.server_name || 'PVE Center';
+  const onlineNodes = clusterNodes.filter((n) => n.online).length;
+  const serverMeta = clusterNodes.length
+    ? `${onlineNodes}/${clusterNodes.length} nœud${clusterNodes.length > 1 ? 's' : ''}${
+        pveOverview?.node.pve_version
+          ? ` · Proxmox ${pveOverview.node.pve_version.replace(/^pve-manager\//, '').split('/')[0]}`
+          : ''
+      }`
+    : pveOverview?.online
+      ? pveOverview.node.name
+      : 'Proxmox injoignable';
 
-      {/* Barre d'onglets Liquid Glass (Desktop / iPad) */}
-      <div className="hidden border-b border-slate-200/80 bg-white/50 backdrop-blur-xl dark:border-white/10 dark:bg-black/25 md:block">
-        <div className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 py-2.5 sm:px-6">
-          {navTabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition active:scale-95 ${
-                  active
-                    ? 'cider-accent-ring text-slate-900 shadow-inner dark:text-white'
-                    : 'border-transparent bg-transparent text-slate-600 hover:border-slate-300/70 hover:bg-white/60 hover:text-slate-900 dark:text-slate-400 dark:hover:border-white/10 dark:hover:bg-white/[0.06] dark:hover:text-slate-100'
-                }`}
-              >
-                <Icon
-                  className={`h-3.5 w-3.5 ${
-                    active ? 'text-cyan-600 dark:text-cyan-300' : ''
-                  }`}
-                />
-                <span>{tab.label}</span>
-                {tab.badge && (
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                      active
-                        ? 'bg-cyan-500/20 text-cyan-800 dark:bg-cyan-400/25 dark:text-cyan-100'
-                        : 'bg-slate-200/80 text-slate-700 dark:bg-white/10 dark:text-slate-300'
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+  const settingsActions = {
+    onOpenSetupWizard: () => setSetupModalOpen(true),
+    onOpenOnboarding: () => setOnboardingModalOpen(true),
+    onOpenNotifications: () => setNotificationsModalOpen(true),
+    onOpenYamlEditor: () => setYamlModalOpen(true),
+    onOpenServerConfig: () => setServerModalOpen(true),
+    onSignOut:
+      user && !demoActive && (isNativePlatform() || Boolean(getServerUrl()))
+        ? handleSignOut
+        : undefined,
+  };
+
+  const renderSettings = (onAction?: () => void) => (
+    <SettingsPanel
+      theme={theme}
+      onThemeChange={handleThemeChange}
+      autoRefresh={autoRefresh}
+      onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
+      needsSetup={needsSetup}
+      onAction={onAction}
+      {...settingsActions}
+    />
+  );
+
+  const paletteActions: PaletteAction[] = [
+    { id: 'refresh', label: 'Actualiser les données', run: () => void fetchAllData() },
+    { id: 'setup', label: 'Ouvrir l’assistant de configuration', run: () => setSetupModalOpen(true) },
+    { id: 'add-service', label: 'Ajouter un service', run: () => setCustomServiceModalState({ open: true, service: null }) },
+    { id: 'notifications', label: 'Notifications & QR', run: () => setNotificationsModalOpen(true) },
+    { id: 'yaml', label: 'Éditeur YAML', run: () => setYamlModalOpen(true) },
+    {
+      id: 'theme',
+      label: theme === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre',
+      run: () => handleThemeChange(theme === 'dark' ? 'light' : 'dark'),
+    },
+  ];
+
+  const currentGuest =
+    route.name === 'guest'
+      ? pveOverview?.resources.find((r) => r.vmid === route.vmid && r.type === route.type)
+      : undefined;
+  const crumbs: Crumb[] =
+    route.name === 'guest'
+      ? [
+          { label: 'Invités', href: routeHref({ name: 'guests' }) },
+          { label: currentGuest?.name ?? `${route.type === 'lxc' ? 'LXC' : 'VM'} ${route.vmid}` },
+        ]
+      : [{ label: PAGE_TITLES[route.name] }];
+
+  const pageShell = (title: string, subtitle: string, content: ReactNode, action?: ReactNode) => (
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-4 pb-14 pt-6 sm:px-8 sm:pt-7">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+          <p className="text-sm text-muted">{subtitle}</p>
         </div>
+        {action}
       </div>
+      {content}
+    </div>
+  );
 
-      {/* Floating Liquid Glass Bottom Tab Bar */}
-      <nav
-        aria-label="Navigation principale mobile"
-        className="safe-bottom-dock fixed inset-x-3 z-40 md:hidden"
+  const renderServicesPage = () =>
+    pageShell(
+      'Services',
+      `${allServices.filter((s) => s.online).length} sur ${allServices.length} en ligne · HTTP, TCP, ICMP, JSON et webhooks`,
+      <div className="space-y-6">
+        <label className="relative block max-w-sm">
+          <span className="sr-only">Filtrer les services</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Filtrer par nom, catégorie…"
+            className="liquid-input pl-9"
+          />
+        </label>
+        {filteredCategories.length === 0 && disabledCustomServices.length === 0 && (
+          <div className="card px-6 py-10 text-center text-sm text-muted">
+            {search ? 'Aucun service ne correspond au filtre.' : 'Aucun service configuré pour le moment.'}
+          </div>
+        )}
+        {filteredCategories.map((category) => (
+          <section key={category.name} className="space-y-3">
+            <div className="flex items-baseline justify-between">
+              <h3 className="text-sm font-semibold">{category.name}</h3>
+              <span className="text-xs text-muted">
+                {category.services.filter((s) => s.online).length} / {category.services.length} en ligne
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+              {category.services.map((service, svcIndex) => {
+                const customSvc = customServiceMap.get(service.id);
+                const customIdx = customSvc
+                  ? orderedCustomServices.findIndex((c) => c.id === customSvc.id)
+                  : -1;
+                return (
+                  <ServiceCard
+                    key={service.id}
+                    service={service}
+                    widgets={widgets}
+                    customService={customSvc}
+                    categoryName={category.name}
+                    canMoveUp={customSvc ? customIdx > 0 : svcIndex > 0}
+                    canMoveDown={
+                      customSvc
+                        ? customIdx >= 0 && customIdx < orderedCustomServices.length - 1
+                        : svcIndex < category.services.length - 1
+                    }
+                    onEditService={(target, catName) =>
+                      setCategoryServiceModalState({ open: true, service: target, categoryName: catName })
+                    }
+                    onMoveService={handleMoveCategoryService}
+                    onEditCustom={(target) => setCustomServiceModalState({ open: true, service: target })}
+                    onDeleteCustom={handleDeleteCustomService}
+                    onMoveCustom={handleMoveCustomService}
+                    onTestCustom={handleTestCustomService}
+                  />
+                );
+              })}
+            </div>
+          </section>
+        ))}
+        {disabledCustomServices.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-baseline justify-between">
+              <h3 className="text-sm font-semibold text-muted">Services personnalisés désactivés</h3>
+              <span className="text-xs text-muted">{disabledCustomServices.length} en pause</span>
+            </div>
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+              {disabledCustomServices.map((customSvc) => {
+                const customIdx = orderedCustomServices.findIndex((c) => c.id === customSvc.id);
+                return (
+                  <ServiceCard
+                    key={customSvc.id}
+                    service={customSvc}
+                    widgets={widgets}
+                    customService={customSvc}
+                    canMoveUp={customIdx > 0}
+                    canMoveDown={customIdx >= 0 && customIdx < orderedCustomServices.length - 1}
+                    onEditCustom={(target) => setCustomServiceModalState({ open: true, service: target })}
+                    onDeleteCustom={handleDeleteCustomService}
+                    onMoveCustom={handleMoveCustomService}
+                    onTestCustom={handleTestCustomService}
+                  />
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </div>,
+      <button
+        type="button"
+        onClick={() => setCustomServiceModalState({ open: true, service: null })}
+        className="btn-primary"
       >
-        <div className="liquid-glass-dock mx-auto flex max-w-md items-center justify-between gap-1 rounded-[28px] p-1.5">
-          {navTabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setActiveTab(tab.id);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-[22px] py-1.5 text-[10px] font-medium transition active:scale-95 ${
-                  active
-                    ? 'cider-accent-ring border text-slate-900 shadow-inner dark:text-white'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-                }`}
-              >
-                <Icon
-                  className={`h-4 w-4 ${
-                    active ? 'text-cyan-600 dark:text-cyan-300' : ''
-                  }`}
-                />
-                <span className="truncate leading-none">{tab.shortLabel}</span>
-                {tab.dot && (
-                  <span className="absolute right-2.5 top-1.5 h-1.5 w-1.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.9)]" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+        <Plus className="h-4 w-4" />
+        Ajouter un service
+      </button>
+    );
 
-      <main className="mx-auto max-w-7xl space-y-10 px-4 pt-6 sm:px-6">
-        <AlertsBanner
-          pveOverview={pveOverview}
-          categories={categories}
-          usersOverview={usersOverview}
-          opsOverview={opsOverview}
-          incidentsData={incidentsData}
-          updatesOverview={updatesOverview}
-          onJumpToTab={(tab) => setActiveTab(tab)}
-        />
-
-        {/* Section 1 : Supervision & Contrôle Proxmox VE */}
-        {showSection('proxmox') && (
-          <ProxmoxSection
+  const renderPage = () => {
+    switch (route.name) {
+      case 'home':
+        return (
+          <HomePage
+            overview={pveOverview}
+            categories={categories}
+            incidents={incidentsData}
+            ops={opsOverview}
+            updates={updatesOverview}
+            selectedNode={selectedPveNode}
+            lastUpdated={lastUpdated}
+            onAcknowledge={handleAcknowledgeIncident}
+          />
+        );
+      case 'guests':
+        return (
+          <GuestsPage
             overview={pveOverview}
             selectedNode={selectedPveNode}
             onSelectNode={(nextNode) => void handleSelectPveNode(nextNode)}
-            search={search}
-            onRequestAction={(resource, action) =>
-              setPendingAction({ resource, action })
-            }
+            onRequestAction={(resource, action) => setPendingAction({ resource, action })}
           />
-        )}
-
-        {/* Onglet / Section Stockage Proxmox & Pool MergerFS */}
-        {activeTab === 'storage' && (
-          <StorageSection overview={pveOverview} search={search} />
-        )}
-
-        {/* Onglet Incidents, Activité, Actions Rapides Médias/Torrents & Tâches Proxmox */}
-        {activeTab === 'ops' && (
+        );
+      case 'guest':
+        return (
+          <GuestDetailPage
+            key={`${route.node}-${route.type}-${route.vmid}`}
+            node={route.node}
+            type={route.type}
+            vmid={route.vmid}
+            overview={pveOverview}
+            categories={categories}
+            refreshSignal={guestRefreshSignal}
+            onRequestAction={(resource, action) => setPendingAction({ resource, action })}
+            onToast={setToast}
+          />
+        );
+      case 'storage':
+        return pageShell(
+          'Stockage',
+          'Pool MergerFS, disques physiques et santé SMART',
+          <StorageSection overview={pveOverview} search="" />
+        );
+      case 'services':
+        return renderServicesPage();
+      case 'media':
+        return pageShell(
+          'Médias & opérations',
+          'Demandes Jellyseerr, torrents, bibliothèques et tâches Proxmox',
           <OperationsSection
             ops={opsOverview}
             incidentsData={incidentsData}
-            search={search}
+            search=""
             onRefreshOps={fetchOpsOnly}
             onRefreshIncidents={fetchIncidentsOnly}
             onToast={setToast}
           />
-        )}
-
-        {/* Onglet Centre de Mises à Jour Unifié */}
-        {activeTab === 'updates' && (
+        );
+      case 'alerts':
+        return pageShell(
+          'Alertes',
+          activeIncidentsCount > 0
+            ? `${activeIncidentsCount} incident${activeIncidentsCount > 1 ? 's' : ''} en cours`
+            : 'Aucun incident en cours',
+          <IncidentsSection
+            incidentsData={incidentsData}
+            search=""
+            onRefresh={fetchIncidentsOnly}
+            onToast={setToast}
+          />,
+          <button type="button" className="btn" onClick={() => setNotificationsModalOpen(true)}>
+            Canaux de notification
+          </button>
+        );
+      case 'updates':
+        return pageShell(
+          'Mises à jour',
+          availableUpdatesCount > 0
+            ? `${availableUpdatesCount} mise${availableUpdatesCount > 1 ? 's' : ''} à jour disponible${availableUpdatesCount > 1 ? 's' : ''}`
+            : 'PVE Center, nœuds, conteneurs, VM et stacks Docker',
           <UpdatesSection
             overview={updatesOverview}
             onRefreshUpdates={fetchUpdatesOnly}
             onToast={setToast}
             desktopUpdateSlot={desktopUpdateSlot}
           />
-        )}
-
-        {/* Section 2 : Hub de services, Connecteurs personnalisés & Widgets */}
-        {showSection('services') && (
-          <section className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                  Services, Connecteurs &amp; Widgets
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  HTTP, TCP, ICMP, JSON Metrics et Webhooks push supervisés en temps réel
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCustomServiceModalState({ open: true, service: null })}
-                className="cider-accent-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110 active:scale-95"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Ajouter un service
-              </button>
-            </div>
-
-            {filteredCategories.map((category) => (
-              <div key={category.name} className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                    {category.name}
-                  </h3>
-                  <span className="text-xs text-slate-500">
-                    {category.services.filter((s) => s.online).length}/
-                    {category.services.length} en ligne
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                  {category.services.map((service, svcIndex) => {
-                    const customSvc = customServiceMap.get(service.id);
-                    const customIdx = customSvc
-                      ? orderedCustomServices.findIndex((c) => c.id === customSvc.id)
-                      : -1;
-                    const categoryServiceCount = category.services.length;
-                    return (
-                      <ServiceCard
-                        key={service.id}
-                        service={service}
-                        widgets={widgets}
-                        customService={customSvc}
-                        categoryName={category.name}
-                        canMoveUp={
-                          customSvc ? customIdx > 0 : svcIndex > 0
-                        }
-                        canMoveDown={
-                          customSvc
-                            ? customIdx >= 0 && customIdx < orderedCustomServices.length - 1
-                            : svcIndex < categoryServiceCount - 1
-                        }
-                        onEditService={(target, catName) =>
-                          setCategoryServiceModalState({
-                            open: true,
-                            service: target,
-                            categoryName: catName,
-                          })
-                        }
-                        onMoveService={handleMoveCategoryService}
-                        onEditCustom={(target) =>
-                          setCustomServiceModalState({ open: true, service: target })
-                        }
-                        onDeleteCustom={handleDeleteCustomService}
-                        onMoveCustom={handleMoveCustomService}
-                        onTestCustom={handleTestCustomService}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-
-            {disabledCustomServices.length > 0 && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Services personnalisés désactivés
-                  </h3>
-                  <span className="text-xs text-slate-500">
-                    {disabledCustomServices.length} en pause
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                  {disabledCustomServices.map((customSvc) => {
-                    const customIdx = orderedCustomServices.findIndex(
-                      (c) => c.id === customSvc.id
-                    );
-                    return (
-                      <ServiceCard
-                        key={customSvc.id}
-                        service={customSvc}
-                        widgets={widgets}
-                        customService={customSvc}
-                        canMoveUp={customIdx > 0}
-                        canMoveDown={
-                          customIdx >= 0 && customIdx < orderedCustomServices.length - 1
-                        }
-                        onEditCustom={(target) =>
-                          setCustomServiceModalState({ open: true, service: target })
-                        }
-                        onDeleteCustom={handleDeleteCustomService}
-                        onMoveCustom={handleMoveCustomService}
-                        onTestCustom={handleTestCustomService}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Section 3 : Gestion unifiée Utilisateurs Jellyfin <-> Jellyseerr */}
-        {showSection('users') && (
+        );
+      case 'users':
+        return pageShell(
+          'Utilisateurs',
+          'Comptes Jellyfin et Jellyseerr synchronisés',
           <UsersSection
             overview={usersOverview}
-            search={search}
+            search=""
             onRefreshUsers={fetchUsersOnly}
             onToast={setToast}
           />
+        );
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen bg-canvas text-fg">
+      <Sidebar
+        route={route}
+        groups={navGroups}
+        serverName={serverName}
+        serverMeta={serverMeta}
+        serverOnline={Boolean(pveOverview?.online) || demoActive}
+        demoActive={demoActive}
+        userLabel={user?.name || user?.login || (demoActive ? 'Démo' : 'Invité')}
+        userMeta={demoActive ? 'Mode Démo' : user ? `${user.role ?? 'admin'} · ${AUTH_MODE_LABELS[user.auth_mode] ?? user.auth_mode}` : 'Non connecté'}
+        needsSetup={needsSetup}
+        onOpenServerConfig={() => setServerModalOpen(true)}
+        settings={renderSettings()}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col pb-safe-nav md:pb-0">
+        <TopBar
+          crumbs={crumbs}
+          realtimeStatus={realtimeStatus}
+          isRefreshing={isRefreshing}
+          activeIncidents={activeIncidentsCount}
+          onRefresh={() => void fetchAllData()}
+          onOpenPalette={() => setPaletteOpen(true)}
+        />
+
+        {needsSetup && (
+          <div className="border-b border-warn/40 bg-warn/10 px-4 py-2.5 sm:px-8">
+            <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 text-[13px] text-warn-fg">
+              <TriangleAlert className="h-4 w-4" />
+              <span className="flex-1">La configuration de ce serveur est incomplète.</span>
+              <button type="button" className="btn" onClick={() => setSetupModalOpen(true)}>
+                Lancer l’assistant
+              </button>
+            </div>
+          </div>
         )}
-      </main>
+
+        <main className="flex-1">{renderPage()}</main>
+      </div>
+
+      <MobileNav
+        route={route}
+        activeIncidents={activeIncidentsCount}
+        moreOpen={moreOpen}
+        onToggleMore={setMoreOpen}
+        groups={navGroups}
+        settings={renderSettings(() => setMoreOpen(false))}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        groups={navGroups}
+        guests={pveOverview?.resources ?? []}
+        services={allServices}
+        actions={paletteActions}
+      />
 
       {pendingAction && (
         <ConfirmModal
@@ -1201,11 +1237,14 @@ export function App() {
       />
 
       {toast && (
-        <div className="liquid-glass-elevated fixed bottom-24 left-4 right-4 z-50 flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white sm:left-auto sm:right-5 md:bottom-5">
+        <div
+          role="status"
+          className="fixed bottom-24 left-4 right-4 z-[80] flex items-center gap-2.5 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-fg shadow-pop sm:left-auto sm:right-5 sm:max-w-md md:bottom-5"
+        >
           {toast.type === 'success' ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500 dark:text-emerald-400" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-ok-fg" />
           ) : (
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-500 dark:text-rose-400" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-crit-fg" />
           )}
           <span className="min-w-0 flex-1">{toast.message}</span>
         </div>

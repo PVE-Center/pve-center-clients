@@ -1,6 +1,6 @@
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
-export type AccentPreset = 'cyan' | 'cider' | 'indigo' | 'emerald' | 'amber' | 'purple';
+export type AccentPreset = 'blue' | 'cyan' | 'cider' | 'indigo' | 'emerald' | 'amber' | 'purple';
 export type GlassIntensity = 'balanced' | 'cider' | 'subtle';
 export type DensityMode = 'comfortable' | 'compact';
 
@@ -38,6 +38,32 @@ export interface AccentPresetMeta {
 }
 
 export const ACCENT_PRESETS: AccentPresetMeta[] = [
+  {
+    id: 'blue',
+    label: 'Bleu console',
+    swatchHex: '#4f8cff',
+    secondaryHex: '#38bdf8',
+    rgb: '79 140 255',
+    secondaryRgb: '56 189 248',
+    bgDark: '#0b0d10',
+    bgLight: '#f7f8fa',
+    glassDarkRgb: '18 21 26',
+    sheetDarkRgb: '11 13 16',
+    glassLightRgb: '255 255 255',
+    shades: {
+      50: '238 244 255',
+      100: '220 232 255',
+      200: '190 213 255',
+      300: '151 188 255',
+      400: '115 164 255',
+      500: '79 140 255',
+      600: '47 111 235',
+      700: '36 88 200',
+      800: '33 72 160',
+      900: '31 61 128',
+      950: '20 37 80',
+    },
+  },
   {
     id: 'cyan',
     label: 'Cyan PVE',
@@ -204,9 +230,9 @@ export function getThemePreference(): ThemePreference {
 }
 
 export function getAccentPreset(): AccentPreset {
-  if (typeof window === 'undefined') return 'cyan';
+  if (typeof window === 'undefined') return 'blue';
   const raw = window.localStorage.getItem(STORAGE_ACCENT_KEY) as AccentPreset | null;
-  return ACCENT_PRESETS.some((p) => p.id === raw) ? raw! : 'cyan';
+  return ACCENT_PRESETS.some((p) => p.id === raw) ? raw! : 'blue';
 }
 
 export function getGlassIntensity(): GlassIntensity {
@@ -254,7 +280,7 @@ export function applyAccentPreset(preset: AccentPreset): void {
     const metaTag = document.querySelector('meta[name="theme-color"]');
     if (metaTag) {
       const isDark = root.classList.contains('dark');
-      metaTag.setAttribute('content', isDark ? meta.bgDark : meta.bgLight);
+      metaTag.setAttribute('content', isDark ? '#0b0d10' : '#f7f8fa');
     }
   }
 }
