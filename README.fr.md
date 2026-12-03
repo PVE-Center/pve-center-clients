@@ -1,18 +1,18 @@
 [English](README.md) | [Français](README.fr.md)
 
 <div align="center">
-  <img src="public/icon-192.png" width="112" height="112" alt="Logo PVE Command Center" />
-  <h1>PVE Command Center — Clients Multiplateformes</h1>
+  <img src="public/icon-192.png" width="112" height="112" alt="Logo PVE Center" />
+  <h1>PVE Center — Clients Multiplateformes</h1>
   <p>
-    <strong>Applications Desktop (Windows &amp; Linux via Tauri v2) et Mobile (Android via Capacitor 8) pour PVE Command Center.</strong><br />
+    <strong>Applications Desktop (Windows &amp; Linux via Tauri v2) et Mobile (Android via Capacitor 8) pour PVE Center.</strong><br />
     React 19 &nbsp;•&nbsp; TypeScript &nbsp;•&nbsp; Vite 6 &nbsp;•&nbsp; Tailwind CSS &nbsp;•&nbsp; Tauri v2 &nbsp;•&nbsp; Capacitor 8
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/Desktop-Tauri%20v2%20%7C%20Windows%20%26%20Linux-24C8D8?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2 Windows Linux" />
-    <img src="https://img.shields.io/badge/Android-Capacitor%208.6-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Capacitor 8 Android" />
-    <img src="https://img.shields.io/badge/UI-React%2019%20%7C%20TypeScript-3178C6?style=flat-square&logo=react&logoColor=white" alt="React 19 TypeScript" />
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="Licence MIT" /></a>
+    <img src="https://img.shields.io/badge/Desktop-Tauri%20v2%20%7C%20Windows%20%26%20Linux-3B76FF?style=flat-square&labelColor=0B0E14&logo=tauri&logoColor=white" alt="Tauri v2 Windows Linux" />
+    <img src="https://img.shields.io/badge/Android-Capacitor%208.6-3B76FF?style=flat-square&labelColor=0B0E14&logo=android&logoColor=white" alt="Capacitor 8 Android" />
+    <img src="https://img.shields.io/badge/UI-React%2019%20%7C%20TypeScript-3B76FF?style=flat-square&labelColor=0B0E14&logo=react&logoColor=white" alt="React 19 TypeScript" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3B76FF?style=flat-square&labelColor=0B0E14" alt="Licence MIT" /></a>
   </p>
 
   <p>
@@ -28,7 +28,7 @@
 
 ## Aperçu
 
-**PVE Command Center Clients** empaquette le tableau de bord Liquid Glass en applications natives pour :
+**PVE Center Clients** empaquette le tableau de bord Liquid Glass en applications natives pour :
 
 - **Windows 10 / 11** (`x64`) — installeurs NSIS `.exe` et MSI `.msi` propulsés par **Tauri v2** (`io.github.pvepanel.desktop`).
 - **Linux** (`x64`) — paquets `.AppImage` et `.deb` propulsés par **Tauri v2** et WebKitGTK 4.1.
@@ -56,7 +56,7 @@ flowchart LR
 
 ## Fonctionnalités
 
-- **Connexion à n’importe quel serveur PVE Command Center** : enregistrez l’URL Tailscale Serve (`https://...ts.net`) ou LAN (`http://192.168.x.x:8000`) via la fenêtre **Connexion Serveur**, tout en conservant le repli relatif `/api` lorsque l’interface est servie sur le Web.
+- **Connexion à n’importe quel serveur PVE Center** : enregistrez l’URL Tailscale Serve (`https://...ts.net`) ou LAN (`http://192.168.x.x:8000`) via la fenêtre **Connexion Serveur**, tout en conservant le repli relatif `/api` lorsque l’interface est servie sur le Web.
 - **Stockage chiffré des identifiants et jetons** : `src/lib/secureStorage.ts` chiffre au repos l’URL du serveur, les jetons API Bearer et les JWT de session via **WebCrypto AES-256-GCM** (`window.crypto.subtle`), avec migration transparente des entrées `localStorage` en clair et repli non bloquant sur HTTP LAN lorsque `crypto.subtle` est indisponible.
 - **Sélecteur de nœuds Cluster Proxmox VE** : basculez entre la vue agrégée **Tous les nœuds (`*`)** et chaque nœud individuel (`?node=<nom>`), visualisez les alertes de **bascule automatique (failover)**, identifiez l’hôte de chaque VM/LXC et ciblez les commandes d’alimentation sur le nœud concerné.
 - **Authentification DualAuth** : prise en charge du SSO Tailscale, du code **PIN Administrateur** (`AuthLoginModal`) et des jetons Bearer (`pve_...`).
@@ -159,7 +159,7 @@ pve-center-clients/
 
 ---
 
-## Écosystème PVE Command Center
+## Écosystème PVE Center
 
 | Dépôt | Description |
 | --- | --- |

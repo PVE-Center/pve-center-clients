@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "PVE Command Center",
+        "title": "PVE Center",
         "width": 1280,
         "height": 820,
         "minWidth": 960,

@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#030712" />
+    <meta name="theme-color" content="#0b0d10" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="PVE Center" />
@@ -15,7 +15,7 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <title>PVE Command Center</title>
+    <title>PVE Center</title>
     <script>
       (function () {
         try {
@@ -28,36 +28,15 @@
           root.classList.remove('light', 'dark');
           root.classList.add(resolved);
           root.style.colorScheme = resolved;
-          var accent = localStorage.getItem('pve_panel_accent') || 'cyan';
-          var bgMapDark = {
-            cyan: '#030816',
-            cider: '#120409',
-            indigo: '#06071c',
-            emerald: '#03120c',
-            amber: '#130a03',
-            purple: '#0e041a'
-          };
-          var bgMapLight = {
-            cyan: '#eef4fa',
-            cider: '#fdf2f5',
-            indigo: '#eff0fd',
-            emerald: '#ecfdf5',
-            amber: '#fff8ec',
-            purple: '#f6f0ff'
-          };
-          var darkBg = bgMapDark[accent] || '#030816';
-          var lightBg = bgMapLight[accent] || '#eef4fa';
-          root.style.setProperty('--theme-bg-dark', darkBg);
-          root.style.setProperty('--theme-bg-light', lightBg);
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', resolved === 'dark' ? darkBg : lightBg);
+          if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0b0d10' : '#f7f8fa');
         } catch (e) {
           document.documentElement.classList.add('dark');
         }
       })();
     </script>
   </head>
-  <body class="antialiased selection:bg-cyan-500/25 selection:text-cyan-700 dark:selection:bg-cyan-500/30 dark:selection:text-cyan-200">
+  <body class="antialiased selection:bg-accent/25">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

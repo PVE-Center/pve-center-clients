@@ -4,14 +4,14 @@ const config: CapacitorConfig = {
   appId: 'io.github.pvepanel.app',
   appName: 'PVE Center',
   webDir: 'dist',
-  backgroundColor: '#030712',
+  backgroundColor: '#0B0E14',
   server: {
     androidScheme: 'http',
     cleartext: true,
   },
   android: {
     allowMixedContent: true,
-    backgroundColor: '#030712',
+    backgroundColor: '#0B0E14',
     captureInput: true,
   },
   plugins: {

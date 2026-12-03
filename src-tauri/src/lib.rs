@@ -84,7 +84,7 @@ pub fn run() {
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&tray_menu)
-                .tooltip("PVE Command Center")
+                .tooltip("PVE Center")
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => show_main_window(app),
@@ -118,5 +118,5 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running PVE Command Center desktop application");
+        .expect("error while running PVE Center desktop application");
 }

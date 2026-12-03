@@ -124,7 +124,7 @@ export function OnboardingModal({
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
 
   // Step 1: Server Identity & Network
-  const [serverName, setServerName] = useState('PVE Command Center');
+  const [serverName, setServerName] = useState('PVE Center');
   const [publicUrl, setPublicUrl] = useState('');
   const [listenHost, setListenHost] = useState('0.0.0.0');
   const [listenPort, setListenPort] = useState('8000');
@@ -166,7 +166,7 @@ export function OnboardingModal({
         const data = (await resp.json()) as DiscoveryQrResponse;
         setQrPreview(data);
         setPublicUrl((prev) => prev || data.public_url || '');
-        setServerName((prev) => prev || data.server_name || 'PVE Command Center');
+        setServerName((prev) => prev || data.server_name || 'PVE Center');
       }
     } catch {
       // Ignore preview fetch failure before server config
@@ -192,7 +192,7 @@ export function OnboardingModal({
 
   const liveDeepLink = `pvecenter://connect?url=${encodeURIComponent(
     effectivePublicUrl
-  )}&name=${encodeURIComponent(serverName.trim() || 'PVE Command Center')}${
+  )}&name=${encodeURIComponent(serverName.trim() || 'PVE Center')}${
     qrPreview?.server_id ? `&id=${encodeURIComponent(qrPreview.server_id)}` : ''
   }`;
 
@@ -315,7 +315,7 @@ export function OnboardingModal({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          server_name: serverName.trim() || 'PVE Command Center',
+          server_name: serverName.trim() || 'PVE Center',
           public_url: publicUrl.trim(),
           listen_host: listenHost.trim() || '0.0.0.0',
           listen_port: Number(listenPort) || 8000,
@@ -391,7 +391,7 @@ export function OnboardingModal({
               </div>
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                  Assistant de démarrage PVE Command Center
+                  Assistant de démarrage PVE Center
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Configuration initiale guidée en 4 étapes &amp; génération sécurisée de <code className="font-mono">config.yaml</code>
@@ -468,7 +468,7 @@ export function OnboardingModal({
                     type="text"
                     value={serverName}
                     onChange={(e) => setServerName(e.target.value)}
-                    placeholder="PVE Command Center"
+                    placeholder="PVE Center"
                     className="liquid-input"
                   />
                 </div>
@@ -869,7 +869,7 @@ export function OnboardingModal({
                         Serveur
                       </div>
                       <div className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
-                        {serverName || 'PVE Command Center'}
+                        {serverName || 'PVE Center'}
                       </div>
                       <div className="mt-0.5 truncate font-mono text-[11px] text-cyan-700 dark:text-cyan-300">
                         {effectivePublicUrl}
