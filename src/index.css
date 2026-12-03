@@ -14,18 +14,18 @@
     --sal: env(safe-area-inset-left, 0px);
     --sar: env(safe-area-inset-right, 0px);
 
-    --accent-rgb: 79 140 255;
+    --accent-rgb: 59 118 255;
     --accent-2-rgb: 56 189 248;
-    --accent-hex: #4f8cff;
+    --accent-hex: #3b76ff;
     --accent-2-hex: #38bdf8;
     --tw-accent-50: 238 244 255;
     --tw-accent-100: 220 232 255;
     --tw-accent-200: 190 213 255;
     --tw-accent-300: 151 188 255;
     --tw-accent-400: 115 164 255;
-    --tw-accent-500: 79 140 255;
-    --tw-accent-600: 47 111 235;
-    --tw-accent-700: 36 88 200;
+    --tw-accent-500: 59 118 255;
+    --tw-accent-600: 36 89 224;
+    --tw-accent-700: 28 72 189;
     --tw-accent-800: 33 72 160;
     --tw-accent-900: 31 61 128;
     --tw-accent-950: 20 37 80;

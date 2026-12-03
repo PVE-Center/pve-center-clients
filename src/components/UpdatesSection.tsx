@@ -38,7 +38,7 @@ const CATEGORY_META: Record<
   UpdateCategory,
   { label: string; badge: string; icon: typeof Server }
 > = {
-  pve_center: { label: 'PVE Command Center', badge: 'Plateforme', icon: Rocket },
+  pve_center: { label: 'PVE Center', badge: 'Plateforme', icon: Rocket },
   proxmox: { label: 'Nœuds Proxmox VE', badge: 'APT Hôte', icon: Server },
   containers_vms: { label: 'Conteneurs LXC & VMs', badge: 'OS Invités', icon: Layers },
   docker: { label: 'Stacks Docker', badge: 'Compose', icon: Container },
@@ -292,7 +292,7 @@ export function UpdatesSection({
                 Centre de Mises à Jour Unifié
               </h2>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-                Pilotez les mises à jour de PVE Command Center, Proxmox VE, conteneurs LXC/VMs et piles Docker Compose depuis un point central.
+                Pilotez les mises à jour de PVE Center, Proxmox VE, conteneurs LXC/VMs et piles Docker Compose depuis un point central.
               </p>
               <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
                 <span className="liquid-pill inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium text-slate-700 dark:text-slate-200">

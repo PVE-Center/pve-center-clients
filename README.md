@@ -1,18 +1,18 @@
 [English](README.md) | [Français](README.fr.md)
 
 <div align="center">
-  <img src="public/icon-192.png" width="112" height="112" alt="PVE Command Center Logo" />
-  <h1>PVE Command Center — Multiplatform Clients</h1>
+  <img src="public/icon-192.png" width="112" height="112" alt="PVE Center Logo" />
+  <h1>PVE Center — Multiplatform Clients</h1>
   <p>
-    <strong>Desktop (Windows &amp; Linux via Tauri v2) and Mobile (Android via Capacitor 8) clients for PVE Command Center.</strong><br />
+    <strong>Desktop (Windows &amp; Linux via Tauri v2) and Mobile (Android via Capacitor 8) clients for PVE Center.</strong><br />
     React 19 &nbsp;•&nbsp; TypeScript &nbsp;•&nbsp; Vite 6 &nbsp;•&nbsp; Tailwind CSS &nbsp;•&nbsp; Tauri v2 &nbsp;•&nbsp; Capacitor 8
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/Desktop-Tauri%20v2%20%7C%20Windows%20%26%20Linux-24C8D8?style=flat-square&logo=tauri&logoColor=white" alt="Tauri v2 Windows Linux" />
-    <img src="https://img.shields.io/badge/Android-Capacitor%208.6-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Capacitor 8 Android" />
-    <img src="https://img.shields.io/badge/UI-React%2019%20%7C%20TypeScript-3178C6?style=flat-square&logo=react&logoColor=white" alt="React 19 TypeScript" />
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-10B981?style=flat-square" alt="MIT License" /></a>
+    <img src="https://img.shields.io/badge/Desktop-Tauri%20v2%20%7C%20Windows%20%26%20Linux-3B76FF?style=flat-square&labelColor=0B0E14&logo=tauri&logoColor=white" alt="Tauri v2 Windows Linux" />
+    <img src="https://img.shields.io/badge/Android-Capacitor%208.6-3B76FF?style=flat-square&labelColor=0B0E14&logo=android&logoColor=white" alt="Capacitor 8 Android" />
+    <img src="https://img.shields.io/badge/UI-React%2019%20%7C%20TypeScript-3B76FF?style=flat-square&labelColor=0B0E14&logo=react&logoColor=white" alt="React 19 TypeScript" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-3B76FF?style=flat-square&labelColor=0B0E14" alt="MIT License" /></a>
   </p>
 
   <p>
@@ -28,7 +28,7 @@
 
 ## Overview
 
-**PVE Command Center Clients** packages the Liquid Glass dashboard UI into dedicated native applications for:
+**PVE Center Clients** packages the Liquid Glass dashboard UI into dedicated native applications for:
 
 - **Windows 10 / 11** (`x64`) — NSIS `.exe` and MSI `.msi` installers powered by **Tauri v2** (`io.github.pvepanel.desktop`).
 - **Linux** (`x64`) — `.AppImage` and `.deb` packages powered by **Tauri v2** and WebKitGTK 4.1.
@@ -56,7 +56,7 @@ flowchart LR
 
 ## Features
 
-- **Connect to any PVE Command Center server**: Save your Tailscale Serve (`https://...ts.net`) or local LAN (`http://192.168.x.x:8000`) server URL via the **Server Configuration** modal, with automatic fallback to relative `/api` when served as a web app.
+- **Connect to any PVE Center server**: Save your Tailscale Serve (`https://...ts.net`) or local LAN (`http://192.168.x.x:8000`) server URL via the **Server Configuration** modal, with automatic fallback to relative `/api` when served as a web app.
 - **Encrypted credential & token storage**: `src/lib/secureStorage.ts` encrypts persisted server URLs, Bearer API tokens, and session JWTs at rest using **WebCrypto AES-256-GCM** (`window.crypto.subtle`), automatically migrating legacy plaintext `localStorage` entries and degrading cleanly on plain LAN HTTP contexts where `crypto.subtle` is unavailable.
 - **Multi-node Proxmox VE cluster switcher**: Switch between aggregated **Cluster (`*`)** telemetry and individual nodes (`?node=<name>`), view automatic **failover** alerts, inspect per-guest host badges, and send VM/LXC power commands to the guest's hosting node.
 - **DualAuth support**: Works seamlessly with Tailscale SSO, Admin PIN login (`AuthLoginModal`), and Bearer API tokens (`pve_...`).

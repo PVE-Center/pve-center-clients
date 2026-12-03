@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronsUpDown, Server, SlidersHorizontal } from 'lucide-react';
+import { ChevronsUpDown, SlidersHorizontal } from 'lucide-react';
 import { isSectionActive, routeHref, type Route } from '../../lib/router';
 import { StatusDot } from '../ui/Status';
 import type { NavGroup } from './nav';
@@ -61,8 +61,13 @@ export function Sidebar({
       className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col gap-[18px] overflow-y-auto border-r border-line bg-sidebar px-3 py-[18px] md:flex"
     >
       <div className="flex items-center gap-2.5 px-2">
-        <span className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-fg text-canvas">
-          <Server className="h-4 w-4" strokeWidth={2.2} />
+        <span className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[#3b76ff]" aria-hidden="true">
+          <svg viewBox="0 0 64 64" className="h-[19px] w-[19px]">
+            <rect x="10" y="12" width="44" height="11" rx="5.5" fill="#fff" />
+            <rect x="10" y="26.5" width="44" height="11" rx="5.5" fill="#fff" />
+            <rect x="10" y="41" width="27" height="11" rx="5.5" fill="#fff" />
+            <circle cx="48.5" cy="46.5" r="5.5" fill="#46e08a" />
+          </svg>
         </span>
         <span className="text-[15px] font-semibold tracking-tight">PVE Center</span>
       </div>

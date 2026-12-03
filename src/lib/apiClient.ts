@@ -207,7 +207,7 @@ function createInitialDemoState(): DemoState {
 
   return {
     serverId: 'demo-server-001',
-    serverName: 'PVE Command Center (Démo)',
+    serverName: 'PVE Center (Démo)',
     publicUrl: 'https://panel.example.ts.net',
     mdnsEnabled: true,
     tailscaleSsoEnabled: true,
@@ -867,7 +867,7 @@ function createInitialDemoState(): DemoState {
         id: 'panel:server',
         category: 'pve_center',
         kind: 'panel_server',
-        name: 'Serveur PVE Command Center',
+        name: 'Serveur PVE Center',
         subtitle: 'Repo /opt/pve-panel • conteneur LXC #116',
         node: 'pve-node-01',
         vmid: 116,

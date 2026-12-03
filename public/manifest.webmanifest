@@ -1,19 +1,19 @@
 {
-  "name": "PVE Command Center",
+  "name": "PVE Center",
   "short_name": "PVE Center",
-  "description": "Supervision Proxmox VE, stockage et services auto-hébergés en Liquid Glass.",
+  "description": "Supervision Proxmox VE, stockage et services auto-hébergés.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#030712",
-  "theme_color": "#030712",
+  "background_color": "#0B0E14",
+  "theme_color": "#0B0E14",
   "icons": [
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icon-192.png",
@@ -25,7 +25,13 @@
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
